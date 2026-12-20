@@ -58,7 +58,7 @@ fn main() {
 cargo build -p my-mod
 ```
 
-writes `target/debug/my-mod.owmod` with every rule (disabled ones as `disabled rule`), comments, and debug helpers: a HUD line for each variable marked `#[debug(...)]`, and an inspector log line for each rule marked `#[debug(log_to_inspector)]`.
+writes `target/debug/my-mod.owmod` with every rule (disabled ones as `disabled rule`), comments, and debug helpers: a HUD line for each variable marked `#[debug(...)]`, a run counter for each rule and subroutine marked `#[derive(WorkshopDebug)]` with `#[debug(...)]`, and an inspector log line when `log_to_inspector` is set. See [docs/debug.md](docs/debug.md).
 
 ```bash
 cargo build -p my-mod --release

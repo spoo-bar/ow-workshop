@@ -1,8 +1,8 @@
 //! Turns a [`Workshop`] into plain data, applies the build profile, and prints it.
 
 use crate::{
-    Action, ActionId, BuildError, Condition, Event, Extension, Global, Globals, PlayerVar, Players,
-    UndeclaredSubroutine, Value, ValueId, Workshop, emit, settings,
+    Action, BuildError, Condition, DebugOpts, Event, Extension, Global, Globals, PlayerVar,
+    Players, UndeclaredSubroutine, Workshop, emit, instrument, settings,
 };
 
 /// Which kind of script to produce.
@@ -25,6 +25,9 @@ pub(crate) struct RuleData {
     pub trigger: Trigger,
     pub conditions: Vec<Condition>,
     pub actions: Vec<Action>,
+    /// The debug display of the rule or subroutine this came from, keyed by its position
+    /// among the mod's items so that a rule with several events shares one counter.
+    pub debug: Option<(usize, DebugOpts)>,
 }
 
 pub(crate) struct Script {
@@ -49,10 +52,10 @@ pub fn script<M: Workshop>(workshop: &M, profile: Profile) -> String {
 /// Like [`script`], returning the [`BuildError`] instead of panicking.
 #[allow(clippy::result_large_err)]
 pub fn try_script<M: Workshop>(workshop: &M, profile: Profile) -> Result<String, BuildError> {
-    let mut script = collect::<M>(workshop, profile)?;
+    let mut script = collect::<M>(workshop)?;
     check_calls(&script)?;
     match profile {
-        Profile::Debug => script.rules.extend(variable_panels(&script)),
+        Profile::Debug => instrument::apply(&mut script)?,
         Profile::Release => {
             script.rules.retain(|rule| rule.enabled);
             for rule in &mut script.rules {
@@ -64,20 +67,15 @@ pub fn try_script<M: Workshop>(workshop: &M, profile: Profile) -> Result<String,
 }
 
 #[allow(clippy::result_large_err)]
-fn collect<M: Workshop>(workshop: &M, profile: Profile) -> Result<Script, BuildError> {
+fn collect<M: Workshop>(workshop: &M) -> Result<Script, BuildError> {
     let globals = M::Globals::declare();
     let players = M::Players::declare();
-    let log = |name: &str, opts: Option<crate::DebugOpts>, actions: &mut Vec<Action>| {
-        if profile == Profile::Debug && opts.is_some_and(|opts| opts.log_to_inspector) {
-            let line = Value::string(name, []);
-            actions.insert(0, Action::call(ActionId::LogToInspector, [line]));
-        }
-    };
 
     let mut rules = Vec::new();
-    for rule in workshop.rules(&globals, &players) {
-        let mut actions = rule.actions();
-        log(&rule.name(), rule.debug_opts(), &mut actions);
+    let rule_items = workshop.rules(&globals, &players);
+    for (item, rule) in rule_items.iter().enumerate() {
+        let debug = rule.debug_opts().map(|opts| (item, opts));
+        let actions = rule.actions();
         for event in rule.events() {
             rules.push(RuleData {
                 name: rule.name(),
@@ -85,20 +83,22 @@ fn collect<M: Workshop>(workshop: &M, profile: Profile) -> Result<Script, BuildE
                 trigger: Trigger::Event(event),
                 conditions: rule.conditions(),
                 actions: actions.clone(),
+                debug: debug.clone(),
             });
         }
     }
     let mut subroutines = Vec::new();
-    for subroutine in workshop.subroutines(&globals, &players) {
-        let (name, title) = (subroutine.name(), subroutine.title());
-        let mut actions = subroutine.actions();
-        log(&title, subroutine.debug_opts(), &mut actions);
+    for (item, subroutine) in workshop.subroutines(&globals, &players).iter().enumerate() {
+        let name = subroutine.name();
         rules.push(RuleData {
-            name: title,
+            name: subroutine.title(),
             enabled: true,
             trigger: Trigger::Subroutine(name.clone()),
             conditions: Vec::new(),
-            actions,
+            actions: subroutine.actions(),
+            debug: subroutine
+                .debug_opts()
+                .map(|opts| (rule_items.len() + item, opts)),
         });
         subroutines.push(name);
     }
@@ -166,80 +166,4 @@ fn strip_comments(actions: Vec<Action>) -> Vec<Action> {
             block => block.map_bodies(&mut strip_comments),
         })
         .collect()
-}
-
-/// One HUD line per variable that declares debug options.
-fn variable_panels(script: &Script) -> Vec<RuleData> {
-    let all_players = Value::call(ValueId::GetPlayers, [Value::Constant("All Teams")]);
-    let global_lines: Vec<Action> = script
-        .globals
-        .iter()
-        .filter_map(|var| {
-            Some(hud_line(
-                all_players.clone(),
-                var.name,
-                var.debug.as_ref()?,
-                var.into(),
-            ))
-        })
-        .collect();
-    let player_lines: Vec<Action> = script
-        .players
-        .iter()
-        .filter_map(|var| {
-            let value = var.of(Value::event_player());
-            Some(hud_line(
-                Value::event_player(),
-                var.name,
-                var.debug.as_ref()?,
-                value,
-            ))
-        })
-        .collect();
-
-    let panel = |name: &str, event, actions: Vec<Action>| {
-        (!actions.is_empty()).then(|| RuleData {
-            name: name.to_owned(),
-            enabled: true,
-            trigger: Trigger::Event(event),
-            conditions: Vec::new(),
-            actions,
-        })
-    };
-    [
-        panel(
-            "Debug: global variables",
-            Event::OngoingGlobal,
-            global_lines,
-        ),
-        panel(
-            "Debug: player variables",
-            Event::each_player(),
-            player_lines,
-        ),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
-}
-
-fn hud_line(visible_to: Value, name: &str, opts: &crate::DebugOpts, value: Value) -> Action {
-    let label = opts.label.as_deref().unwrap_or(name);
-    let white = || Value::Constant("Color(White)");
-    Action::call(
-        ActionId::HudText,
-        [
-            visible_to,
-            Value::null(),
-            Value::null(),
-            Value::string(format!("{label}: {{0}}"), [value]),
-            Value::Constant(opts.hud.name()),
-            opts.sort_order.into(),
-            white(),
-            white(),
-            white(),
-            Value::Constant("Visible To and String"),
-            Value::Constant("Default Visibility"),
-        ],
-    )
 }

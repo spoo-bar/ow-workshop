@@ -31,7 +31,7 @@ pub fn players(input: TokenStream) -> TokenStream {
 
 /// Implements `WorkshopDebug`.
 ///
-/// `#[debug(hud = Left, label = "..", sort_order = 1, log_to_inspector)]` turns
+/// `#[debug(hud = Left, label = "..", sort_order = 1, color = Yellow, log_to_inspector)]` turns
 /// the debug display on. Without it the item has none.
 #[proc_macro_derive(WorkshopDebug, attributes(debug))]
 pub fn workshop_debug(input: TokenStream) -> TokenStream {
@@ -171,6 +171,7 @@ fn debug_opts(attrs: &[Attribute]) -> syn::Result<Tokens> {
     let mut label = quote! { ::core::option::Option::None };
     let mut hud = quote! { ::ow_workshop::HudLocation::Left };
     let mut sort_order = quote! { 0 };
+    let mut color = quote! { ::core::option::Option::None };
     let mut log_to_inspector = false;
     if !matches!(attr.meta, syn::Meta::Path(_)) {
         attr.parse_nested_meta(|meta| {
@@ -183,15 +184,18 @@ fn debug_opts(attrs: &[Attribute]) -> syn::Result<Tokens> {
             } else if meta.path.is_ident("sort_order") {
                 let order: LitInt = meta.value()?.parse()?;
                 sort_order = quote! { #order };
+            } else if meta.path.is_ident("color") {
+                let name: Ident = meta.value()?.parse()?;
+                color = quote! { ::core::option::Option::Some(::ow_workshop::data::Color::#name) };
             } else if meta.path.is_ident("log_to_inspector") {
                 log_to_inspector = match meta.value() {
                     Ok(value) => value.parse::<LitBool>()?.value,
                     Err(_) => true,
                 };
             } else {
-                return Err(
-                    meta.error("expected `label`, `hud`, `sort_order` or `log_to_inspector`")
-                );
+                return Err(meta.error(
+                    "expected `label`, `hud`, `sort_order`, `color` or `log_to_inspector`",
+                ));
             }
             Ok(())
         })?;
@@ -201,6 +205,7 @@ fn debug_opts(attrs: &[Attribute]) -> syn::Result<Tokens> {
             label: #label,
             hud: #hud,
             sort_order: #sort_order,
+            color: #color,
             log_to_inspector: #log_to_inspector,
         })
     })

@@ -1,0 +1,97 @@
+settings
+{
+	main
+	{
+		Description: ""
+		Mode Name: "Debug"
+	}
+}
+variables {
+    global:
+        0: wave
+        125: __debugLastRun__
+        126: __debugRuns__
+        127: pinned
+    player:
+        0: coins
+}
+subroutines {
+    0: nextWave
+}
+rule ("On spawn") {
+    event {
+        Ongoing - Each Player;
+        All;
+        All;
+    }
+    actions {
+        Modify Global Variable At Index(__debugRuns__, 0, Add, 1);
+        Set Global Variable At Index(__debugLastRun__, 0, Total Time Elapsed);
+        Log To Inspector(Custom String("On spawn"));
+        Set Global Variable(wave, 1);
+    }
+}
+
+rule ("On spawn") {
+    event {
+        Ongoing - Global;
+    }
+    actions {
+        Modify Global Variable At Index(__debugRuns__, 0, Add, 1);
+        Set Global Variable At Index(__debugLastRun__, 0, Total Time Elapsed);
+        Log To Inspector(Custom String("On spawn"));
+        Set Global Variable(wave, 1);
+    }
+}
+
+disabled rule ("Disabled") {
+    event {
+        Ongoing - Global;
+    }
+    actions {
+        Wait(1);
+    }
+}
+
+rule ("Subroutine: nextWave") {
+    event {
+        Subroutine;
+        nextWave;
+    }
+    actions {
+        Modify Global Variable At Index(__debugRuns__, 1, Add, 1);
+        Set Global Variable At Index(__debugLastRun__, 1, Total Time Elapsed);
+        Wait(1);
+    }
+}
+
+rule ("Debug: global variables") {
+    event {
+        Ongoing - Global;
+    }
+    actions {
+        Create HUD Text(All Players(All Teams), Null, Null, Custom String("Wave: {0}", Global.wave), Top, 0, Color(Yellow), Color(Yellow), Color(Yellow), Visible To and String, Default Visibility);
+    }
+}
+
+rule ("Debug: player variables") {
+    event {
+        Ongoing - Each Player;
+        All;
+        All;
+    }
+    actions {
+        Create HUD Text(Event Player, Null, Null, Custom String("coins: {0}", (Event Player).coins), Left, 2, Color(White), Color(White), Color(White), Visible To and String, Default Visibility);
+    }
+}
+
+rule ("Debug: rules") {
+    event {
+        Ongoing - Global;
+    }
+    actions {
+        Create HUD Text(All Players(All Teams), Null, Null, Custom String("Spawn: {0} runs, last at {1}s", Value In Array(Global.__debugRuns__, 0), Value In Array(Global.__debugLastRun__, 0)), Right, 0, Color(White), Color(White), Color(White), Visible To and String, Default Visibility);
+        Create HUD Text(All Players(All Teams), Null, Null, Custom String("Subroutine: nextWave: {0} runs, last at {1}s", Value In Array(Global.__debugRuns__, 1), Value In Array(Global.__debugLastRun__, 1)), Left, 0, Color(Aqua), Color(Aqua), Color(Aqua), Visible To and String, Default Visibility);
+    }
+}
+
