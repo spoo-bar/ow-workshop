@@ -23,10 +23,15 @@ pub trait Workshop {
         Vec::new()
     }
 
-    /// The mod's subroutines.
-    fn subroutines(&self, _g: &Self::Globals, _p: &Self::Players) -> Vec<Box<dyn Subroutine>> {
+    /// The mod's subroutines. They may borrow the mod's variables.
+    fn subroutines<'a>(
+        &'a self,
+        _g: &'a Self::Globals,
+        _p: &'a Self::Players,
+    ) -> Vec<Box<dyn Subroutine + 'a>> {
         Vec::new()
     }
-    /// The mod's rules, in script order.
-    fn rules(&self, g: &Self::Globals, p: &Self::Players) -> Vec<Box<dyn Rule>>;
+    /// The mod's rules, in script order. They may borrow the mod's variables,
+    /// as shared rules that take a variable handle do.
+    fn rules<'a>(&'a self, g: &'a Self::Globals, p: &'a Self::Players) -> Vec<Box<dyn Rule + 'a>>;
 }

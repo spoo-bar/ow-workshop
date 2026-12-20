@@ -59,6 +59,7 @@ jobs:
       - run: cargo build -p examples --release
       - run: ls target/debug/*.owmod target/release/*.owmod
       - run: cargo build -p ow-workshop --no-default-features
+      - run: cargo build -p ow-workshop --features utils
 
   deny:
     runs-on: ubuntu-latest
