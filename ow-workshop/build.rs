@@ -1,5 +1,8 @@
-//! Generates `values.rs`: one constructor per workshop value, from the
-//! value table and signatures in `ow-workshop-data`.
+//! Generates `values.rs` and `actions.rs`: one constructor per workshop value
+//! and action, from the tables and signatures in `ow-workshop-data`.
+
+#[path = "codegen/actions.rs"]
+mod actions;
 
 use std::fmt::Write as _;
 use std::{env, fs, path::PathBuf};
@@ -8,6 +11,9 @@ use ow_workshop_data::{Ty, ValueId};
 
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
+    println!("cargo::rerun-if-changed=codegen");
+    let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
+    fs::write(out_dir.join("actions.rs"), actions::generate()).expect("write actions.rs");
     let mut out = String::new();
     for &id in ValueId::ALL {
         constructor(&mut out, id);
@@ -18,8 +24,7 @@ fn main() {
         let _ = writeln!(out, "    ValueId::{id:?},");
     }
     out.push_str("];\n");
-    let path = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR")).join("values.rs");
-    fs::write(path, out).expect("write values.rs");
+    fs::write(out_dir.join("values.rs"), out).expect("write values.rs");
 }
 
 /// A parameter of a generated constructor.

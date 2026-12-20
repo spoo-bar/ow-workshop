@@ -1,3 +1,5 @@
+use std::fmt;
+
 use crate::{
     ActionId, ChaseRateReeval, ChaseTimeReeval, Global, ModifyOp, PlayerVar, StartRuleBehavior,
     Value, data,
@@ -410,5 +412,12 @@ impl Action {
             comment: comment.into(),
             action: Box::new(self),
         }
+    }
+}
+
+impl fmt::Display for Action {
+    /// The action as written in workshop code, one line per statement.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&crate::emit::action(self))
     }
 }
