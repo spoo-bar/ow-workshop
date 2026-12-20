@@ -6,6 +6,7 @@
 //! `target/<profile>/<name>.owmod` on every `cargo build`.
 
 mod action;
+pub mod actions;
 pub mod build;
 mod debug;
 mod emit;

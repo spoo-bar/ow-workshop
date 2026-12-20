@@ -173,6 +173,14 @@ fn trigger_lines(trigger: &Trigger) -> Vec<String> {
     }
 }
 
+/// One action as written at the top level of an `actions` block, without the final newline.
+pub(crate) fn action(action: &Action) -> String {
+    let mut out = String::new();
+    actions(&mut out, std::slice::from_ref(action), 0);
+    out.truncate(out.trim_end().len());
+    out
+}
+
 #[allow(clippy::too_many_lines)]
 fn actions(out: &mut String, list: &[Action], depth: usize) {
     let pad = "    ".repeat(depth);
