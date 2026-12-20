@@ -5,3 +5,4 @@
 
 pub mod hello;
 pub mod settings_only;
+pub mod spawn_points;
