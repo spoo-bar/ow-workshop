@@ -1,6 +1,6 @@
 use crate::{
     ActionId, ChaseRateReeval, ChaseTimeReeval, Global, ModifyOp, PlayerVar, StartRuleBehavior,
-    Value,
+    Value, data,
 };
 
 /// How a chase action moves a variable toward its destination.
@@ -38,6 +38,19 @@ impl Chase {
             reevaluation: ChaseTimeReeval::DestinationAndDuration,
         }
     }
+}
+
+/// When a `Loop` or `Abort` action fires.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Guard {
+    /// Always: `Loop` or `Abort`.
+    Always,
+    /// When the value is true: `Loop If(cond)` or `Abort If(cond)`.
+    If(Value),
+    /// When the rule's conditions hold: `... If Condition Is True`.
+    ConditionIsTrue,
+    /// When the rule's conditions fail: `... If Condition Is False`.
+    ConditionIsFalse,
 }
 
 /// One statement in a rule's `actions` block.
@@ -140,6 +153,8 @@ pub enum Action {
         var: PlayerVar,
     },
     /// `If` with an optional `Else`. The emitter writes `End`.
+    ///
+    /// An `otherwise` holding exactly one `If` is written as `Else If`.
     If {
         /// The condition.
         cond: Value,
@@ -147,6 +162,66 @@ pub enum Action {
         then: Vec<Action>,
         /// Actions run otherwise. Empty means no `Else`.
         otherwise: Vec<Action>,
+    },
+    /// `While(cond)`, its body and `End`.
+    While {
+        /// Checked before each pass.
+        cond: Value,
+        /// Actions repeated while the condition holds.
+        body: Vec<Action>,
+    },
+    /// `For Global Variable(var, from, to, step)`, its body and `End`.
+    ForGlobal {
+        /// The counter.
+        var: Global,
+        /// The first value of the counter.
+        from: Value,
+        /// The counter stops before reaching this value.
+        to: Value,
+        /// Added to the counter after each pass.
+        step: Value,
+        /// Actions run once per counter value.
+        body: Vec<Action>,
+    },
+    /// `For Player Variable(player, var, from, to, step)`, its body and `End`.
+    ForPlayerVar {
+        /// Whose counter.
+        player: Value,
+        /// The counter.
+        var: PlayerVar,
+        /// The first value of the counter.
+        from: Value,
+        /// The counter stops before reaching this value.
+        to: Value,
+        /// Added to the counter after each pass.
+        step: Value,
+        /// Actions run once per counter value.
+        body: Vec<Action>,
+    },
+    /// `Loop`, `Loop If(cond)`, `Loop If Condition Is True` or `... Is False`.
+    Loop(Guard),
+    /// `Abort`, `Abort If(cond)`, `Abort If Condition Is True` or `... Is False`.
+    Abort(Guard),
+    /// `Skip(count)`, or `Skip If(cond, count)` when `cond` is set.
+    Skip {
+        /// Skip only when this holds.
+        cond: Option<Value>,
+        /// How many of the following actions to skip.
+        count: Value,
+    },
+    /// `Wait(seconds, behavior)`.
+    Wait {
+        /// How long to wait.
+        seconds: Value,
+        /// What the rule's conditions do during the wait.
+        behavior: data::Wait,
+    },
+    /// `Wait Until(cond, timeout)`.
+    WaitUntil {
+        /// Waiting ends when this becomes true.
+        cond: Value,
+        /// Waiting ends after this many seconds regardless.
+        timeout: Value,
     },
     /// `Call Subroutine(name)`: runs the subroutine and waits for it.
     CallSubroutine(String),
@@ -182,6 +257,137 @@ impl Action {
             then: then.into_iter().collect(),
             otherwise: Vec::new(),
         }
+    }
+
+    /// Appends `Else If(cond)` with `then` to this `If` chain.
+    ///
+    /// To comment the branch, pass a commented `If` to [`Action::or_else`] instead.
+    /// Panics unless `self` is an `If` whose chain has no `Else` yet.
+    #[must_use]
+    pub fn else_if(mut self, cond: Value, then: impl IntoIterator<Item = Action>) -> Self {
+        let tail = self.else_tail();
+        assert!(tail.is_empty(), "the `If` chain already has an `Else`");
+        tail.push(Self::when(cond, then));
+        self
+    }
+
+    /// Gives this `If` chain a final `Else` with `actions`.
+    ///
+    /// Panics unless `self` is an `If` whose chain has no `Else` yet.
+    #[must_use]
+    pub fn or_else(mut self, actions: impl IntoIterator<Item = Action>) -> Self {
+        let tail = self.else_tail();
+        assert!(tail.is_empty(), "the `If` chain already has an `Else`");
+        tail.extend(actions);
+        self
+    }
+
+    /// The `otherwise` of the last `If` in an `Else If` chain, looking through comments.
+    fn else_tail(&mut self) -> &mut Vec<Action> {
+        match self {
+            Self::Commented { action, .. } => action.else_tail(),
+            Self::If { otherwise, .. } => {
+                if matches!(otherwise.as_slice(), [only] if only.is_if()) {
+                    otherwise[0].else_tail()
+                } else {
+                    otherwise
+                }
+            }
+            _ => panic!("`else_if` and `or_else` need an `If`"),
+        }
+    }
+
+    /// Whether this is an `If`, possibly under comments.
+    fn is_if(&self) -> bool {
+        match self {
+            Self::Commented { action, .. } => action.is_if(),
+            other => matches!(other, Self::If { .. }),
+        }
+    }
+
+    /// `While(cond)` followed by `body` and `End`.
+    pub fn repeat_while(cond: Value, body: impl IntoIterator<Item = Action>) -> Self {
+        Self::While {
+            cond,
+            body: body.into_iter().collect(),
+        }
+    }
+
+    /// `Wait(seconds, Ignore Condition)`.
+    pub fn wait(seconds: impl Into<Value>) -> Self {
+        Self::wait_with(seconds, data::Wait::IgnoreCondition)
+    }
+
+    /// `Wait(seconds, behavior)`.
+    pub fn wait_with(seconds: impl Into<Value>, behavior: data::Wait) -> Self {
+        Self::Wait {
+            seconds: seconds.into(),
+            behavior,
+        }
+    }
+
+    /// `Wait Until(cond, timeout)`.
+    pub fn wait_until(cond: Value, timeout: impl Into<Value>) -> Self {
+        Self::WaitUntil {
+            cond,
+            timeout: timeout.into(),
+        }
+    }
+
+    /// `Skip(count)`.
+    pub fn skip(count: impl Into<Value>) -> Self {
+        Self::Skip {
+            cond: None,
+            count: count.into(),
+        }
+    }
+
+    /// `Skip If(cond, count)`.
+    pub fn skip_if(cond: Value, count: impl Into<Value>) -> Self {
+        Self::Skip {
+            cond: Some(cond),
+            count: count.into(),
+        }
+    }
+
+    /// `Loop If(cond)`.
+    pub fn loop_if(cond: Value) -> Self {
+        Self::Loop(Guard::If(cond))
+    }
+
+    /// `Abort If(cond)`.
+    pub fn abort_if(cond: Value) -> Self {
+        Self::Abort(Guard::If(cond))
+    }
+
+    /// The nested action lists of a block action.
+    pub(crate) fn bodies(&self) -> Vec<&[Action]> {
+        match self {
+            Self::If {
+                then, otherwise, ..
+            } => vec![then, otherwise],
+            Self::While { body, .. }
+            | Self::ForGlobal { body, .. }
+            | Self::ForPlayerVar { body, .. } => vec![body],
+            _ => Vec::new(),
+        }
+    }
+
+    /// Rewrites the nested action lists of a block action with `f`.
+    pub(crate) fn map_bodies(mut self, f: &mut impl FnMut(Vec<Action>) -> Vec<Action>) -> Self {
+        match &mut self {
+            Self::If {
+                then, otherwise, ..
+            } => {
+                *then = f(std::mem::take(then));
+                *otherwise = f(std::mem::take(otherwise));
+            }
+            Self::While { body, .. }
+            | Self::ForGlobal { body, .. }
+            | Self::ForPlayerVar { body, .. } => *body = f(std::mem::take(body)),
+            _ => {}
+        }
+        self
     }
 
     /// `Call Subroutine(name)`.

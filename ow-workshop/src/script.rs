@@ -140,11 +140,11 @@ fn check_calls(script: &Script) -> Result<(), UndeclaredSubroutine> {
             | Action::StartRule {
                 subroutine: name, ..
             } => (!declared.contains(name)).then(|| name.clone()),
-            Action::If {
-                then, otherwise, ..
-            } => walk(then, declared).or_else(|| walk(otherwise, declared)),
             Action::Commented { action, .. } => walk(std::slice::from_ref(action), declared),
-            _ => None,
+            block => block
+                .bodies()
+                .into_iter()
+                .find_map(|body| walk(body, declared)),
         })
     }
     for rule in &script.rules {
@@ -163,16 +163,7 @@ fn strip_comments(actions: Vec<Action>) -> Vec<Action> {
         .into_iter()
         .map(|action| match action {
             Action::Commented { action, .. } => strip_comments(vec![*action]).remove(0),
-            Action::If {
-                cond,
-                then,
-                otherwise,
-            } => Action::If {
-                cond,
-                then: strip_comments(then),
-                otherwise: strip_comments(otherwise),
-            },
-            other => other,
+            block => block.map_bodies(&mut strip_comments),
         })
         .collect()
 }
