@@ -12,6 +12,7 @@ mod debug;
 mod emit;
 mod error;
 mod event;
+mod instrument;
 mod rule;
 mod script;
 mod settings;

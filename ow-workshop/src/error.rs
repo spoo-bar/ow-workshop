@@ -11,6 +11,8 @@ pub enum BuildError {
     Settings(SettingsError),
     /// A rule or subroutine calls a subroutine the mod does not declare.
     UndeclaredSubroutine(UndeclaredSubroutine),
+    /// A debug build needs two free global variable slots for its run counters.
+    NoDebugSlots,
 }
 
 impl Display for BuildError {
@@ -18,6 +20,9 @@ impl Display for BuildError {
         match self {
             Self::Settings(error) => error.fmt(f),
             Self::UndeclaredSubroutine(error) => error.fmt(f),
+            Self::NoDebugSlots => f.write_str(
+                "the debug build needs two free global variable slots to count rule runs",
+            ),
         }
     }
 }

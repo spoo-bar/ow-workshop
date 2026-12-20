@@ -1,3 +1,5 @@
+use crate::data::Color;
+
 /// Where on the screen a debug line is shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum HudLocation {
@@ -29,6 +31,8 @@ pub struct DebugOpts {
     pub hud: HudLocation,
     /// Position among other HUD lines at the same location.
     pub sort_order: i32,
+    /// The text colour. Defaults to white.
+    pub color: Option<Color>,
     /// Also write a line to the workshop inspector.
     pub log_to_inspector: bool,
 }
@@ -36,7 +40,7 @@ pub struct DebugOpts {
 /// Declares how an item is shown in debug builds.
 ///
 /// Derive it with `#[derive(WorkshopDebug)]` and an optional
-/// `#[debug(hud = Left, label = "..", sort_order = 1, log_to_inspector)]`.
+/// `#[debug(hud = Left, label = "..", sort_order = 1, color = Yellow, log_to_inspector)]`.
 /// Without the attribute the item has no debug display.
 pub trait WorkshopDebug {
     /// The debug display options, or `None` for no display.
