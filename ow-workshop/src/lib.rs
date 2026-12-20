@@ -15,6 +15,7 @@ mod event;
 mod rule;
 mod script;
 mod settings;
+mod strings;
 #[cfg(feature = "utils")]
 pub mod utils;
 mod value;

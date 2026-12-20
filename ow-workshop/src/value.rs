@@ -19,9 +19,9 @@ pub enum Value {
     },
     /// A named constant argument, such as `Left` or `Visible To and String`.
     Constant(&'static str),
-    /// `Custom String("text", args...)` with up to three arguments.
+    /// `Custom String("text", args...)`; more than three arguments are written as nested strings.
     CustomString {
-        /// The text, with `{0}`, `{1}`, `{2}` placeholders.
+        /// The text, with `{0}`, `{1}`, ... placeholders.
         text: String,
         /// The values substituted for the placeholders.
         args: Vec<Value>,
@@ -70,7 +70,7 @@ impl Value {
         Self::of(ValueId::Null)
     }
 
-    /// `Custom String("text", args...)`.
+    /// `Custom String("text", args...)`, with any number of `{n}` placeholders.
     pub fn string(text: impl Into<String>, args: impl IntoIterator<Item = Value>) -> Self {
         Self::CustomString {
             text: text.into(),
