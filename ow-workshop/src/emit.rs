@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use crate::script::{RuleData, Script, Trigger};
 use crate::settings::{Entry, quoted};
-use crate::{Action, Chase, Event, PlayerFilter, TeamFilter, Value};
+use crate::{Action, ActionId, Chase, Event, Guard, PlayerFilter, TeamFilter, Value};
 
 pub(crate) fn write(script: &Script) -> String {
     let mut out = String::new();
@@ -303,14 +303,81 @@ fn actions(out: &mut String, list: &[Action], depth: usize) {
                 cond,
                 then,
                 otherwise,
+            } => if_chain(out, cond, then, otherwise, depth),
+            Action::While { cond, body } => {
+                block(
+                    out,
+                    &call(ActionId::While.name(), std::slice::from_ref(cond)),
+                    body,
+                    depth,
+                );
+            }
+            Action::ForGlobal {
+                var,
+                from,
+                to,
+                step,
+                body,
             } => {
-                let _ = writeln!(out, "{pad}If({});", value(cond));
-                actions(out, then, depth + 1);
-                if !otherwise.is_empty() {
-                    let _ = writeln!(out, "{pad}Else;");
-                    actions(out, otherwise, depth + 1);
-                }
-                let _ = writeln!(out, "{pad}End;");
+                let header = format!(
+                    "For Global Variable({}, {}, {}, {})",
+                    var.name,
+                    value(from),
+                    value(to),
+                    value(step)
+                );
+                block(out, &header, body, depth);
+            }
+            Action::ForPlayerVar {
+                player,
+                var,
+                from,
+                to,
+                step,
+                body,
+            } => {
+                let header = format!(
+                    "For Player Variable({}, {}, {}, {}, {})",
+                    value(player),
+                    var.name,
+                    value(from),
+                    value(to),
+                    value(step)
+                );
+                block(out, &header, body, depth);
+            }
+            Action::Loop(guard) => {
+                let ids = [
+                    ActionId::Loop,
+                    ActionId::LoopIf,
+                    ActionId::LoopIfConditionIsTrue,
+                    ActionId::LoopIfConditionIsFalse,
+                ];
+                let _ = writeln!(out, "{pad}{};", guarded(guard, ids));
+            }
+            Action::Abort(guard) => {
+                let ids = [
+                    ActionId::Return,
+                    ActionId::AbortIf,
+                    ActionId::AbortIfConditionIsTrue,
+                    ActionId::AbortIfConditionIsFalse,
+                ];
+                let _ = writeln!(out, "{pad}{};", guarded(guard, ids));
+            }
+            Action::Skip { cond, count } => {
+                let line = match cond {
+                    None => call(ActionId::Skip.name(), std::slice::from_ref(count)),
+                    Some(cond) => call(ActionId::SkipIf.name(), &[cond.clone(), count.clone()]),
+                };
+                let _ = writeln!(out, "{pad}{line};");
+            }
+            Action::Wait { seconds, behavior } => {
+                let args = [seconds.clone(), (*behavior).into()];
+                let _ = writeln!(out, "{pad}{};", call(ActionId::Wait.name(), &args));
+            }
+            Action::WaitUntil { cond, timeout } => {
+                let args = [cond.clone(), timeout.clone()];
+                let _ = writeln!(out, "{pad}{};", call(ActionId::WaitUntil.name(), &args));
             }
             Action::CallSubroutine(name) => {
                 let _ = writeln!(out, "{pad}Call Subroutine({name});");
@@ -326,6 +393,75 @@ fn actions(out: &mut String, list: &[Action], depth: usize) {
                 actions(out, std::slice::from_ref(action), depth);
             }
         }
+    }
+}
+
+/// `header;`, the body one level deeper, and `End;`.
+fn block(out: &mut String, header: &str, body: &[Action], depth: usize) {
+    let pad = "    ".repeat(depth);
+    let _ = writeln!(out, "{pad}{header};");
+    actions(out, body, depth + 1);
+    let _ = writeln!(out, "{pad}End;");
+}
+
+/// `If`, any `Else If` and `Else` branches, and one `End;` for the chain.
+fn if_chain(out: &mut String, cond: &Value, then: &[Action], otherwise: &[Action], depth: usize) {
+    let pad = "    ".repeat(depth);
+    let _ = writeln!(out, "{pad}If({});", value(cond));
+    actions(out, then, depth + 1);
+    let mut rest = otherwise;
+    loop {
+        let (comments, branch) = else_if(rest);
+        if let Some(Action::If {
+            cond,
+            then,
+            otherwise,
+        }) = branch
+        {
+            for comment in comments {
+                let _ = writeln!(out, "{pad}{}", quoted(comment));
+            }
+            let _ = writeln!(out, "{pad}Else If({});", value(cond));
+            actions(out, then, depth + 1);
+            rest = otherwise;
+        } else {
+            if !rest.is_empty() {
+                let _ = writeln!(out, "{pad}Else;");
+                actions(out, rest, depth + 1);
+            }
+            break;
+        }
+    }
+    let _ = writeln!(out, "{pad}End;");
+}
+
+/// The comments and the `If` of an `otherwise` that is a single, possibly commented, `If`.
+fn else_if(otherwise: &[Action]) -> (Vec<&str>, Option<&Action>) {
+    let [first] = otherwise else {
+        return (Vec::new(), None);
+    };
+    let (mut action, mut comments) = (first, Vec::new());
+    while let Action::Commented {
+        comment,
+        action: inner,
+    } = action
+    {
+        comments.push(comment.as_str());
+        action = inner;
+    }
+    match action {
+        Action::If { .. } => (comments, Some(action)),
+        _ => (Vec::new(), None),
+    }
+}
+
+/// A `Loop` or `Abort` line, picking the action from `ids` (plain, `If`, `Is True`, `Is False`).
+fn guarded(guard: &Guard, ids: [ActionId; 4]) -> String {
+    match guard {
+        Guard::Always => ids[0].name().to_owned(),
+        Guard::If(cond) => call(ids[1].name(), std::slice::from_ref(cond)),
+        Guard::ConditionIsTrue => ids[2].name().to_owned(),
+        Guard::ConditionIsFalse => ids[3].name().to_owned(),
     }
 }
 

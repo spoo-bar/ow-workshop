@@ -21,7 +21,7 @@ pub mod values;
 mod vars;
 mod workshop;
 
-pub use action::{Action, Chase};
+pub use action::{Action, Chase, Guard};
 pub use debug::{DebugOpts, HudLocation, WorkshopDebug};
 pub use error::{BuildError, UndeclaredSubroutine};
 pub use event::{Event, PlayerEvent, PlayerFilter, TeamFilter};

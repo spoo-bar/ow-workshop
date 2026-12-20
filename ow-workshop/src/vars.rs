@@ -79,6 +79,23 @@ impl Global {
         }
     }
 
+    /// `For Global Variable(self, from, to, step)` followed by `body` and `End`.
+    pub fn for_range(
+        &self,
+        from: impl Into<Value>,
+        to: impl Into<Value>,
+        step: impl Into<Value>,
+        body: impl IntoIterator<Item = Action>,
+    ) -> Action {
+        Action::ForGlobal {
+            var: self.clone(),
+            from: from.into(),
+            to: to.into(),
+            step: step.into(),
+            body: body.into_iter().collect(),
+        }
+    }
+
     /// `Stop Chasing Global Variable(self)`.
     pub fn stop_chasing(&self) -> Action {
         Action::StopChasingGlobal(self.clone())
@@ -153,6 +170,25 @@ impl PlayerVar {
             var: self.clone(),
             destination: destination.into(),
             mode,
+        }
+    }
+
+    /// `For Player Variable(player, self, from, to, step)` followed by `body` and `End`.
+    pub fn for_range(
+        &self,
+        player: Value,
+        from: impl Into<Value>,
+        to: impl Into<Value>,
+        step: impl Into<Value>,
+        body: impl IntoIterator<Item = Action>,
+    ) -> Action {
+        Action::ForPlayerVar {
+            player,
+            var: self.clone(),
+            from: from.into(),
+            to: to.into(),
+            step: step.into(),
+            body: body.into_iter().collect(),
         }
     }
 
