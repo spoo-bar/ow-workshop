@@ -110,6 +110,23 @@ fn generic(id: ValueId) -> (String, String) {
 
 /// The Rust type of an argument, and how it becomes a `Value`.
 fn param_type(ty: Ty, name: &str) -> (String, String) {
+    match ty {
+        Ty::CustomStringLiteral => {
+            return (
+                "impl Into<String>".to_owned(),
+                format!("Value::string({name}, [])"),
+            );
+        }
+        Ty::ArrayOf(&Ty::CustomStringLiteral) => {
+            return (
+                "impl IntoIterator<Item = impl Into<String>>".to_owned(),
+                format!(
+                    "Value::call(ValueId::Array, {name}.into_iter().map(|text| Value::string(text, [])))"
+                ),
+            );
+        }
+        _ => {}
+    }
     let literal = match ty {
         Ty::ButtonLiteral => Some("Button"),
         Ty::ColorLiteral => Some("Color"),

@@ -481,7 +481,8 @@ pub(crate) fn value(v: &Value) -> String {
         Value::Call { id, args } => call(id.name(), args),
         Value::Constant(name) => (*name).to_owned(),
         Value::CustomString { text, args } => {
-            let mut parts = vec![quoted(text)];
+            let (text, args) = crate::strings::lower(text, args);
+            let mut parts = vec![quoted(&text)];
             parts.extend(args.iter().map(value));
             format!("Custom String({})", parts.join(", "))
         }
