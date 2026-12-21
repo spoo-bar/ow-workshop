@@ -2,7 +2,7 @@
 
 use crate::{
     Action, BuildError, Condition, DebugOpts, Event, Extension, Global, Globals, PlayerVar,
-    Players, UndeclaredSubroutine, Workshop, emit, instrument, settings,
+    Players, UndeclaredSubroutine, Workshop, emit, instrument, release, settings,
 };
 
 /// Which kind of script to produce.
@@ -52,18 +52,34 @@ pub fn script<M: Workshop>(workshop: &M, profile: Profile) -> String {
 /// Like [`script`], returning the [`BuildError`] instead of panicking.
 #[allow(clippy::result_large_err)]
 pub fn try_script<M: Workshop>(workshop: &M, profile: Profile) -> Result<String, BuildError> {
+    try_build(workshop, profile).map(|built| built.script)
+}
+
+/// A built script and the warnings raised while building it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Built {
+    /// The workshop script.
+    pub script: String,
+    /// Things left out or worth a look, one line each, such as a release rule with no actions.
+    pub warnings: Vec<String>,
+}
+
+/// Like [`try_script`], also returning the build warnings.
+#[allow(clippy::result_large_err)]
+pub fn try_build<M: Workshop>(workshop: &M, profile: Profile) -> Result<Built, BuildError> {
     let mut script = collect::<M>(workshop)?;
     check_calls(&script)?;
-    match profile {
-        Profile::Debug => instrument::apply(&mut script)?,
-        Profile::Release => {
-            script.rules.retain(|rule| rule.enabled);
-            for rule in &mut script.rules {
-                rule.actions = strip_comments(std::mem::take(&mut rule.actions));
-            }
+    let warnings = match profile {
+        Profile::Debug => {
+            instrument::apply(&mut script)?;
+            Vec::new()
         }
-    }
-    Ok(emit::write(&script))
+        Profile::Release => release::tighten(&mut script),
+    };
+    Ok(Built {
+        script: emit::write(&script),
+        warnings,
+    })
 }
 
 #[allow(clippy::result_large_err)]
@@ -156,14 +172,4 @@ fn check_calls(script: &Script) -> Result<(), UndeclaredSubroutine> {
         }
     }
     Ok(())
-}
-
-fn strip_comments(actions: Vec<Action>) -> Vec<Action> {
-    actions
-        .into_iter()
-        .map(|action| match action {
-            Action::Commented { action, .. } => strip_comments(vec![*action]).remove(0),
-            block => block.map_bodies(&mut strip_comments),
-        })
-        .collect()
 }

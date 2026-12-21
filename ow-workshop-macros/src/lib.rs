@@ -80,9 +80,12 @@ fn expand_variables(input: &DeriveInput, trait_name: &str, handle: &str) -> syn:
 
     let mut idents = Vec::new();
     let mut inits = Vec::new();
-    for ((ident, var_name, _, debug), index) in specs.iter().zip(indices) {
+    for ((ident, var_name, pin, debug), index) in specs.iter().zip(indices) {
+        let pinned = pin.is_some();
         inits.push(quote! {
-            #ident: ::ow_workshop::#handle { name: #var_name, index: #index, debug: #debug }
+            #ident: ::ow_workshop::#handle {
+                name: #var_name, index: #index, pinned: #pinned, debug: #debug
+            }
         });
         idents.push(*ident);
     }

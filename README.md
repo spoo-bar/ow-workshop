@@ -64,7 +64,12 @@ writes `target/debug/my-mod.owmod` with every rule (disabled ones as `disabled r
 cargo build -p my-mod --release
 ```
 
-writes `target/release/my-mod.owmod` with only what the mod needs to run.
+writes `target/release/my-mod.owmod` with only what the mod needs to run. A release build drops:
+
+- disabled rules, action comments and debug helpers;
+- rules with no actions, with a build warning;
+- subroutines that no rule calls, directly or through another subroutine;
+- variables that no remaining rule reads or writes. The other variables keep a pinned index (`#[var(index = N)]`) and are otherwise re-numbered from 0.
 
 ## Example
 

@@ -128,7 +128,8 @@ const RULE: &str = r#"rule ("Subroutine: Commit Duration: Playtime") {
 
 #[test]
 fn reproduces_the_subroutine_rule_and_block() {
-    let generated = normalize(&script(&LimitedAmmo, Profile::Release));
+    // The excerpt has no callers, so a release build would drop every subroutine.
+    let generated = normalize(&script(&LimitedAmmo, Profile::Debug));
     for excerpt in [SUBROUTINES, RULE] {
         assert!(
             generated.contains(&normalize(excerpt)),

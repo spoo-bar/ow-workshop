@@ -12,6 +12,7 @@ fn global(name: &'static str) -> Global {
     Global {
         name,
         index: 0,
+        pinned: false,
         debug: None,
     }
 }
@@ -20,6 +21,7 @@ fn mine(name: &'static str) -> Value {
     PlayerVar {
         name,
         index: 0,
+        pinned: false,
         debug: None,
     }
     .of(event_player())
