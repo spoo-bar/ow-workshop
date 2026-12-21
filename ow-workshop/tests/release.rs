@@ -148,12 +148,8 @@ fn an_empty_rule_is_dropped_with_one_warning() {
         built.warnings,
         ["rule \"Empty\" has no actions and is left out of the release build"]
     );
-    assert!(
-        try_build(&Droppable, Profile::Debug)
-            .unwrap()
-            .warnings
-            .is_empty()
-    );
+    let debug = try_build(&Droppable, Profile::Debug).unwrap();
+    assert_eq!(debug.warnings, Vec::<String>::new());
 }
 
 /// A mod with nothing to drop; `debug` turns its debug display on.
