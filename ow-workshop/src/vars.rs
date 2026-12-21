@@ -7,6 +7,9 @@ pub struct Global {
     pub name: &'static str,
     /// The slot in the script's `variables` block, from 0 to 127.
     pub index: u8,
+    /// Whether `index` was chosen with `#[var(index = N)]`. Release builds keep a pinned index
+    /// and re-index the others densely.
+    pub pinned: bool,
     /// How it is shown in debug builds.
     pub debug: Option<DebugOpts>,
 }
@@ -18,6 +21,9 @@ pub struct PlayerVar {
     pub name: &'static str,
     /// The slot in the script's `variables` block, from 0 to 127.
     pub index: u8,
+    /// Whether `index` was chosen with `#[var(index = N)]`. Release builds keep a pinned index
+    /// and re-index the others densely.
+    pub pinned: bool,
     /// How it is shown in debug builds.
     pub debug: Option<DebugOpts>,
 }

@@ -58,6 +58,7 @@ fn counters(globals: &[Global]) -> Option<[Global; 2]> {
         free.next().map(|index| Global {
             name,
             index,
+            pinned: false,
             debug: None,
         })
     };

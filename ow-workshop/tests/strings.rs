@@ -8,6 +8,7 @@ fn global(name: &'static str) -> Value {
     Global {
         name,
         index: 0,
+        pinned: false,
         debug: None,
     }
     .get()

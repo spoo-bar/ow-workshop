@@ -133,7 +133,5 @@ fn release_script_has_no_debug_helpers_or_variables() {
     for helper in ["Debug:", "__debug", "Log To Inspector", "Create HUD Text"] {
         assert!(!release.contains(helper), "{helper} in\n{release}");
     }
-    assert!(release.contains(
-        "variables {\n    global:\n        0: wave\n        127: pinned\n    player:\n        0: coins\n}\n"
-    ));
+    assert!(release.contains("variables {\n    global:\n        0: wave\n}\n"));
 }

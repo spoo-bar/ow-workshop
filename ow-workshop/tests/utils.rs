@@ -90,6 +90,7 @@ fn texture_setup_writes_the_global_it_is_given() {
     let other = Global {
         name: "tags",
         index: 3,
+        pinned: false,
         debug: None,
     };
     let rule = utils::TextureSetup { holygrail: &other };

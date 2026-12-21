@@ -13,6 +13,7 @@ mod emit;
 mod error;
 mod event;
 mod instrument;
+mod release;
 mod rule;
 mod script;
 mod settings;
@@ -35,7 +36,7 @@ pub use ow_workshop_data::{
 };
 pub use ow_workshop_macros::{Globals, Players, WorkshopDebug};
 pub use rule::{BasicRule, BasicSubroutine, Condition, Rule, Subroutine};
-pub use script::{Profile, script, try_script};
+pub use script::{Built, Profile, script, try_build, try_script};
 pub use settings::{
     Entry, Hero, HeroEntry, HeroSettings, Lobby, LobbySettings, Mode, ModeSettings, SettingValue,
     SettingsConflict, SettingsError, UnknownSetting,

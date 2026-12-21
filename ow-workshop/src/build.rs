@@ -16,7 +16,7 @@
 use std::path::PathBuf;
 use std::{env, fs};
 
-use crate::{Profile, Workshop, script};
+use crate::{Built, Profile, Workshop, try_build};
 
 /// Writes the script for `M`, named after the crate being built.
 pub fn emit<M: Workshop + Default>() {
@@ -31,7 +31,12 @@ pub fn emit_as<M: Workshop + Default>(name: &str) {
         _ => Profile::Debug,
     };
     let path = profile_dir().join(format!("{name}.owmod"));
-    fs::write(&path, script(&M::default(), profile))
+    let Built { script, warnings } =
+        try_build(&M::default(), profile).unwrap_or_else(|error| panic!("{error}"));
+    for warning in warnings {
+        println!("cargo:warning={name}: {warning}");
+    }
+    fs::write(&path, script)
         .unwrap_or_else(|error| panic!("cannot write {}: {error}", path.display()));
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src");

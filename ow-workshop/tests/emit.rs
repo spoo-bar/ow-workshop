@@ -178,7 +178,6 @@ variables {
         0: round
         1: arr
         2: pinned
-        127: __holygrail__
     player:
         0: SCORE
         1: coins
@@ -186,7 +185,6 @@ variables {
 }
 subroutines {
     0: nextRound
-    1: resetRound
 }
 rule ("Disable damage and healing") {
     event {
@@ -247,17 +245,6 @@ rule ("Subroutine: nextRound") {
     }
     actions {
         Set Global Variable(round, 2.5);
-    }
-}
-
-rule ("Round: reset") {
-    event {
-        Subroutine;
-        resetRound;
-    }
-    actions {
-        Start Rule(nextRound, Restart Rule);
-        Start Rule(nextRound, Do Nothing);
     }
 }
 
