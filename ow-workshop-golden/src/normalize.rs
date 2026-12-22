@@ -6,6 +6,9 @@
 //! - `Custom String` loses its trailing `Null` padding;
 //! - quoted comment lines and `//skip:` label lines are removed;
 //! - blocks left open at the end of `actions` are closed with `End;`;
+//! - disabled rules are removed, as a release build leaves them out;
+//! - subroutine rules move after the other rules, keeping their order, since
+//!   where a subroutine rule sits does not change what the script does;
 //! - inside `settings`, entries are sorted and blank lines do not count;
 //! - indentation is rebuilt from nesting, and blank lines outside `settings` are dropped.
 //!
@@ -41,6 +44,7 @@ pub fn normalize_with(text: &str, options: &Options) -> String {
         .filter(|l| !l.is_empty() && !l.starts_with("//skip:") && !l.starts_with('"'))
         .map(rewrite)
         .collect();
+    let lines = reorder_rules(&lines);
 
     let Some(start) = settings_start(&lines) else {
         return layout(&lines);
@@ -50,6 +54,39 @@ pub fn normalize_with(text: &str, options: &Options) -> String {
     out.push_str(&settings(&lines[start..=end], options));
     out.push_str(&layout(&lines[end + 1..]));
     out
+}
+
+/// Drops disabled rules and moves subroutine rules to the end.
+fn reorder_rules(lines: &[String]) -> Vec<String> {
+    let (mut out, mut subroutines) = (Vec::new(), Vec::new());
+    let mut i = 0;
+    while i < lines.len() {
+        let line = &lines[i];
+        let disabled = line.starts_with("disabled rule (");
+        if !disabled && !line.starts_with("rule (") {
+            out.push(line.clone());
+            i += 1;
+            continue;
+        }
+        let end = block_end(lines, i);
+        let rule = &lines[i..=end];
+        if !disabled {
+            let target = if is_subroutine(rule) {
+                &mut subroutines
+            } else {
+                &mut out
+            };
+            target.extend_from_slice(rule);
+        }
+        i = end + 1;
+    }
+    out.extend(subroutines);
+    out
+}
+
+fn is_subroutine(rule: &[String]) -> bool {
+    rule.windows(2)
+        .any(|w| w[0] == "event {" && w[1] == "Subroutine;")
 }
 
 fn settings_start(lines: &[String]) -> Option<usize> {

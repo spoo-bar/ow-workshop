@@ -134,3 +134,28 @@ fn normalizing_twice_equals_once() {
     let once = normalize(&text);
     assert_eq!(normalize(&once), once);
 }
+
+#[test]
+fn disabled_rules_are_removed() {
+    let rule = |head: &str, action: &str| {
+        format!("{head} (\"{action}\") {{\n    actions {{\n        {action};\n    }}\n}}\n")
+    };
+    let out = normalize(&(rule("rule", "Kept") + &rule("disabled rule", "Dropped")));
+    assert_eq!(out, normalize(&rule("rule", "Kept")));
+}
+
+#[test]
+fn subroutine_rules_move_after_the_other_rules() {
+    let rule = |name: &str| {
+        format!("rule (\"{name}\") {{\n    event {{\n        Ongoing - Global;\n    }}\n}}\n")
+    };
+    let sub = |name: &str| {
+        format!(
+            "rule (\"{name}\") {{\n    event {{\n        Subroutine;\n        {name};\n    }}\n}}\n"
+        )
+    };
+    let mixed = sub("a") + &rule("One") + &sub("b") + &rule("Two");
+    let ordered = rule("One") + &rule("Two") + &sub("a") + &sub("b");
+    assert_eq!(normalize(&mixed), normalize(&ordered));
+    assert_ne!(normalize(&(sub("b") + &sub("a"))), normalize(&ordered));
+}
