@@ -6,4 +6,5 @@
 pub mod hello;
 pub mod payload_skips_checkpoint;
 pub mod settings_only;
+pub mod spawn_bots;
 pub mod spawn_points;
