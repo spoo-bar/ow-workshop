@@ -6,6 +6,8 @@ mod hello;
 mod payload_skips_checkpoint;
 #[path = "src/settings_only/mod.rs"]
 mod settings_only;
+#[path = "src/spawn_bots/mod.rs"]
+mod spawn_bots;
 #[path = "src/spawn_points/mod.rs"]
 mod spawn_points;
 
@@ -15,5 +17,6 @@ fn main() {
         "payload_skips_checkpoint",
     );
     ow_workshop::build::emit_as::<settings_only::SettingsOnly>("settings_only");
+    ow_workshop::build::emit_as::<spawn_bots::SpawnBots>("spawn_bots");
     ow_workshop::build::emit_as::<spawn_points::SpawnPoints>("spawn_points");
 }
